@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finrag-eval"
+version = "0.1.0"
+description = "Evaluation and optimization framework for RAG systems over finance documents: quality, latency, cost and prompt-injection safety."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "qdrant-client>=1.9",
+  "rank-bm25>=0.2.2",
+  "fastembed>=0.3",
+  "google-genai>=1.0",
+  "pyyaml>=6.0",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dashboard = ["streamlit>=1.33", "pandas>=2.0"]
+fetch = ["requests>=2.31", "beautifulsoup4>=4.12", "pypdf>=4.0"]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[project.scripts]
+finrag = "finrag.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]

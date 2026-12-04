@@ -1,0 +1,29 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes:
+      - ./outputs:/app/outputs
+      - models:/models
+
+  dashboard:
+    build: .
+    command: streamlit run app/dashboard.py --server.address 0.0.0.0 --server.port 8501
+    ports: ["8501:8501"]
+    volumes:
+      - ./outputs:/app/outputs
+
+  # Run the experiment grid inside Docker:
+  #   docker compose run --rm eval finrag run
+  eval:
+    build: .
+    env_file: .env
+    command: finrag run
+    profiles: ["eval"]
+    volumes:
+      - ./outputs:/app/outputs
+      - models:/models
+
+volumes:
+  models:

@@ -1,0 +1,29 @@
+# Offline smoke-test config: no API key, no model downloads.
+# Mock LLM + hash embeddings + heuristic judge. Use it to check the pipeline runs, NOT to report results.
+
+defaults:
+  corpus_dir: data/corpus
+  questions: data/eval/questions.jsonl
+  attacks: data/eval/attacks.jsonl
+  llm: {provider: mock}
+  judge: {provider: heuristic}
+  embedding: {provider: hash, dim: 512}
+  chunking: {strategy: section, chunk_size: 800, overlap: 100}
+  retrieval: {mode: vector, top_k: 4, candidate_k: 12, rrf_k: 60}
+  rerank: {enabled: false, provider: overlap}
+  prompt: grounded
+  pricing_per_million_tokens: {input: 0, output: 0}
+
+experiments:
+  - name: vector_section
+  - name: vector_fixed
+    chunking: {strategy: fixed}
+  - name: hybrid
+    retrieval: {mode: hybrid}
+  - name: hybrid_rerank
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+  - name: hybrid_rerank_sanitized
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+    prompt: delimited_sanitized

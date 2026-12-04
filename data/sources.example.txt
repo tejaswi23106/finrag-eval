@@ -1,0 +1,5 @@
+# One document per line: <doc_id> <url>
+# Add public pages or PDFs you are allowed to use (e.g. regulator FAQs on UPI, digital lending,
+# grievance redressal). Copy this file to data/sources.txt and run scripts/fetch_corpus.py.
+#
+# upi_faq_public https://example.org/upi-faq

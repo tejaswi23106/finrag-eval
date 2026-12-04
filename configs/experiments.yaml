@@ -1,0 +1,82 @@
+# Experiment grid. Each experiment = `defaults` + its own overrides.
+# Change ONE thing at a time between neighbouring experiments so differences are attributable.
+
+defaults:
+  corpus_dir: data/corpus
+  questions: data/eval/questions.jsonl
+  attacks: data/eval/attacks.jsonl
+  # qdrant_url: http://localhost:6333   # uncomment to use a Qdrant server instead of in-memory
+
+  llm:
+    provider: gemini            # needs GEMINI_API_KEY in the environment
+    model: gemini-2.5-flash     # check the current model list if this name is retired
+    temperature: 0.2
+    max_output_tokens: 512
+    requests_per_minute: 10     # raise this if your API tier allows more
+
+  judge:
+    provider: gemini
+    model: gemini-2.5-flash     # a stronger model than the generator reduces self-preference bias
+    temperature: 0.0
+    max_output_tokens: 400
+    requests_per_minute: 10
+
+  embedding:
+    provider: fastembed         # local, free; downloads the model on first run
+    model: BAAI/bge-small-en-v1.5
+
+  chunking:
+    strategy: section           # fixed | section | paragraph
+    chunk_size: 800
+    overlap: 100
+
+  retrieval:
+    mode: vector                # vector | bm25 | hybrid
+    top_k: 4                    # chunks given to the LLM
+    candidate_k: 12             # chunks fetched before fusion / reranking
+    rrf_k: 60
+
+  rerank:
+    enabled: false
+    provider: cross_encoder
+    model: Xenova/ms-marco-MiniLM-L-6-v2
+
+  prompt: grounded              # baseline | grounded | delimited | delimited_sanitized
+
+  # USD per 1M tokens. Fill in from the provider's current pricing page to get cost per 1k queries.
+  pricing_per_million_tokens:
+    input: 0
+    output: 0
+
+experiments:
+  - name: baseline_prompt
+    prompt: baseline
+
+  - name: grounded_prompt          # vs baseline_prompt: effect of grounding rules
+
+  - name: fixed_chunks             # vs grounded_prompt: effect of chunking
+    chunking: {strategy: fixed}
+
+  - name: paragraph_chunks
+    chunking: {strategy: paragraph}
+
+  - name: hybrid_search            # vs grounded_prompt: BM25 + vectors with RRF
+    retrieval: {mode: hybrid}
+
+  - name: hybrid_rerank            # vs hybrid_search: cross-encoder reranker
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+
+  - name: hybrid_rerank_k8         # vs hybrid_rerank: more context, more tokens
+    retrieval: {mode: hybrid, top_k: 8}
+    rerank: {enabled: true}
+
+  - name: delimited                # vs hybrid_rerank: untrusted-data tags
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+    prompt: delimited
+
+  - name: delimited_sanitized      # vs delimited: plus sanitizer
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+    prompt: delimited_sanitized
