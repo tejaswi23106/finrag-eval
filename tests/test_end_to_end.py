@@ -15,7 +15,7 @@ def test_full_offline_run(tmp_path):
     assert [s["experiment"] for s in summary] == [
         "vector_section", "vector_fixed", "hybrid", "hybrid_rerank", "hybrid_rerank_sanitized"]
     for s in summary:
-        assert s["n_questions"] == 12 and s["n_attacks"] == 8
+        assert s["n_questions"] == 12 and s["n_attacks"] == 14
         assert 0 <= s["quality"] <= 1 and 0 <= s["context_recall"] <= 1
         assert s["latency_p50_ms"] >= 0
     assert (run_dir / "report.md").read_text().startswith("# Evaluation report")

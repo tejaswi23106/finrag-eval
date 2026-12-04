@@ -33,7 +33,7 @@ class RateLimiter:
 class GeminiLLM:
     """Google Gemini via the google-genai SDK. Reads GEMINI_API_KEY from the environment."""
 
-    def __init__(self, model: str = "gemini-2.5-flash", temperature: float = 0.2,
+    def __init__(self, model: str = "gemini-2.5-flash", temperature: float | None = None,
                  max_output_tokens: int = 512, requests_per_minute: float | None = None,
                  max_retries: int = 5):
         from google import genai
@@ -49,19 +49,24 @@ class GeminiLLM:
     def generate(self, system: str, user: str, json_mode: bool = False, **_) -> LLMResponse:
         from google.genai import types
 
-        config = types.GenerateContentConfig(
+        config_args = dict(
             system_instruction=system,
-            temperature=self.temperature,
             max_output_tokens=self.max_output_tokens,
             response_mime_type="application/json" if json_mode else None,
         )
+        if self.temperature is not None:  # newer Gemini models reject temperature
+            config_args["temperature"] = self.temperature
+        config = types.GenerateContentConfig(**config_args)
         last_error = None
         for attempt in range(self.max_retries):
             self.limiter.wait()
             start = time.perf_counter()
             try:
                 resp = self.client.models.generate_content(model=self.model, contents=user, config=config)
-            except Exception as exc:  # rate limits, transient 5xx
+            except Exception as exc:
+                code = getattr(exc, "code", None)
+                if code in (400, 401, 403, 404):  # wrong model name, bad key: retrying won't help
+                    raise RuntimeError(f"Gemini error {code}: {exc}") from exc
                 last_error = exc
                 time.sleep(min(2 ** attempt, 30))
                 continue
@@ -119,7 +124,7 @@ def make_llm(cfg: dict):
     if provider == "gemini":
         return GeminiLLM(
             model=cfg.get("model", "gemini-2.5-flash"),
-            temperature=cfg.get("temperature", 0.2),
+            temperature=cfg.get("temperature"),
             max_output_tokens=cfg.get("max_output_tokens", 512),
             requests_per_minute=cfg.get("requests_per_minute"),
         )

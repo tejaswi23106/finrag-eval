@@ -45,6 +45,10 @@ def cmd_agreement(args):
 
 
 def main(argv=None):
+    from dotenv import load_dotenv
+
+    load_dotenv()  # reads GEMINI_API_KEY from .env in the current folder
+
     p = argparse.ArgumentParser(prog="finrag", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
