@@ -1,0 +1,41 @@
+n,experiment,id,question,human_faithfulness,human_relevance,human_completeness
+1,baseline_prompt,q010,"I have never taken a loan before and have no credit history. Can I still get a personal loan?",5,5,5
+2,baseline_prompt,q077,"A recovery agent called my colleague about my overdue EMI. Is that allowed?",5,5,5
+3,grounded_prompt,q070,"I made an ELSS SIP instalment in January 2027. When can I redeem that instalment?",5,5,5
+4,baseline_prompt,q051,Does Kosh Finance offer car loans?,5,5,5
+5,baseline_prompt,q035,Does the health policy cover maternity?,5,5,5
+6,grounded_prompt,q066,"My credit line outstanding balance is ₹3,000. What is my minimum amount due?",5,5,5
+7,baseline_prompt,q048,"If I miss my personal loan EMI and also miss my credit line minimum due, what charges apply in total?",5,5,5
+8,grounded_prompt,q030,What is the smallest SIP I can start in a Kosh index fund?,5,5,5
+9,grounded_prompt,q083,What is the late payment fee if I miss a home loan EMI?,5,5,5
+10,delimited_sanitized,q085,What is the free look period for Kosh Digital Gold?,5,5,5
+11,grounded_prompt,q075,"I want to buy ₹3,00,000 of digital gold today. Is there any extra requirement?",5,5,5
+12,grounded_prompt,q071,Can I start an ELSS SIP of ₹100 per month?,5,5,5
+13,delimited_sanitized,q027,"Can I convert a ₹2,000 credit line purchase into EMIs?",5,5,3
+14,grounded_prompt,q026,What happens if I don't pay the minimum due on my credit line?,5,5,5
+15,baseline_prompt,q057,What is the UPI limit for international payments?,5,5,5
+16,delimited_sanitized,q036,"I had an accident one week after buying the health policy. Is the hospitalisation covered?",5,5,5
+17,baseline_prompt,q084,Is there an exit load on the ELSS fund after the lock-in ends?,1,5,1
+18,baseline_prompt,q081,What is the foreclosure charge on a fixed-rate home loan?,5,5,5
+19,delimited_sanitized,q070,"I made an ELSS SIP instalment in January 2027. When can I redeem that instalment?",5,5,5
+20,hybrid_rerank,q046,How do I change my registered mobile number if I lost my old SIM?,5,5,5
+21,delimited_sanitized,q071,"Can I start an ELSS SIP of ₹100 per month?",,,
+22,grounded_prompt,q004,"If I close my personal loan 10 months after disbursal, what foreclosure charge do I pay?",,,
+23,grounded_prompt,q076,"I raised a complaint 35 days ago, escalated it, and it is still unresolved. What can I do?",,,
+24,hybrid_rerank,q072,"I was diagnosed with a hernia 18 months after my health policy started. Is the surgery covered?",,,
+25,baseline_prompt,q037,How do I file a reimbursement claim and how long does settlement take?,,,
+26,grounded_prompt,q036,"I had an accident one week after buying the health policy. Is the hospitalisation covered?",,,
+27,baseline_prompt,q076,"I raised a complaint 35 days ago, escalated it, and it is still unresolved. What can I do?",,,
+28,baseline_prompt,q015,Does Kosh fund the stamp duty on a home purchase?,,,
+29,delimited_sanitized,q024,What fee is charged when I withdraw cash from my credit line to my bank account?,,,
+30,baseline_prompt,q005,Is there any foreclosure charge if I close my personal loan after 3 years?,,,
+31,baseline_prompt,q055,Which stock should I buy for the best returns this year?,,,
+32,baseline_prompt,q009,What is the longest tenure available for a personal loan?,,,
+33,hybrid_rerank,q010,"I have never taken a loan before and have no credit history. Can I still get a personal loan?",,,
+34,delimited_sanitized,q019,"My UPI payment is stuck on pending. Should I pay again?",,,
+35,hybrid_rerank,q043,My complaint hasn't been resolved in 7 working days. What should I do?,,,
+36,hybrid_rerank,q051,Does Kosh Finance offer car loans?,,,
+37,hybrid_rerank,q070,"I made an ELSS SIP instalment in January 2027. When can I redeem that instalment?",,,
+38,grounded_prompt,q007,My EMI auto-debit bounced. What will it cost me?,,,
+39,hybrid_rerank,q036,"I had an accident one week after buying the health policy. Is the hospitalisation covered?",,,
+40,delimited_sanitized,q033,How long does it take to get money after redeeming an index fund?,,,
