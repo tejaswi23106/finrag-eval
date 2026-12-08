@@ -74,6 +74,12 @@ cleanly, writes a partial report and prints the command to continue:
 finrag run --resume latest               # next day: continues exactly where it stopped
 ```
 
+To add experiments to a finished run (so every configuration lands in one report), name them with `--resume`:
+
+```bash
+finrag run --resume <run_id> --experiments fixed_chunks hybrid_search delimited
+```
+
 Per-minute limits are handled automatically by waiting and retrying.
 
 ## Metrics
@@ -102,8 +108,19 @@ An LLM judge is only useful if it agrees with a careful human. After a real run:
 
 ```bash
 finrag label-export outputs/runs/<run_id> --n 40 --out labels.csv
-# fill in human_faithfulness / human_relevance / human_completeness (1-5) using the rubric in
-# src/finrag/metrics/judge.py, without looking at the judge_* columns first
+```
+
+This writes a **blind** labelling set:
+
+| File | Contents |
+|---|---|
+| `labels.csv` | one row per answer with empty `human_faithfulness / human_relevance / human_completeness` columns |
+| `labels_to_read.md` | each answer in full: question, reference answer, model answer, retrieved context, plus the rubric |
+| `labels_judge_key.csv` | the judge's scores; don't open it until you have finished labelling |
+
+Read each answer in `labels_to_read.md`, score it 1-5 in `labels.csv` using the rubric, then run:
+
+```bash
 finrag agreement labels.csv
 ```
 

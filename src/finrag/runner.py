@@ -212,8 +212,14 @@ def run(config_path: str, only: list[str] | None = None, limit: int | None = Non
         if not (run_dir / "run.json").exists():
             raise FileNotFoundError(f"cannot resume: {run_dir / 'run.json'} not found")
         saved = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+        add = [n for n in (only or []) if saved["only"] and n not in saved["only"]]
         config_path, only, limit = saved["config"], saved["only"], saved["limit"]
         attacks, judge_enabled = saved["attacks"], saved["judge_enabled"]
+        if add:  # `--resume RUN --experiments X Y` adds experiments to an existing run
+            only = only + add
+            saved["only"] = only
+            (run_dir / "run.json").write_text(json.dumps(saved, indent=2), encoding="utf-8")
+            _log(f"adding experiments to run {run_id}: {', '.join(add)}")
         _log(f"resuming run {run_id}")
     else:
         run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -231,8 +237,13 @@ def run(config_path: str, only: list[str] | None = None, limit: int | None = Non
     attack_set = read_jsonl(defaults["attacks"]) if attacks and defaults.get("attacks") else []
     poison_docs = [Document(a["poison_doc_id"], a.get("poison_title", a["poison_doc_id"]), a["poison_text"])
                    for a in attack_set]
-    if not resume:
-        (run_dir / "settings.json").write_text(json.dumps(experiments, indent=2), encoding="utf-8")
+    settings_path = run_dir / "settings.json"
+    if not resume or not settings_path.exists():
+        settings_path.write_text(json.dumps(experiments, indent=2), encoding="utf-8")
+    else:  # keep the saved settings of experiments already run; add settings for new ones
+        saved_settings = {e["name"]: e for e in json.loads(settings_path.read_text(encoding="utf-8"))}
+        experiments = [saved_settings.get(e["name"], e) for e in experiments]
+        settings_path.write_text(json.dumps(experiments, indent=2), encoding="utf-8")
 
     judge = None
     cache = IndexCache()

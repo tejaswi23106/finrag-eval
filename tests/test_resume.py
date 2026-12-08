@@ -62,3 +62,16 @@ def test_groq_config_resolves():
     exps = resolve_experiments(load_config("configs/groq.yaml"))
     assert len(exps) == 7
     assert exps[0]["llm"]["model"] != exps[0]["judge"]["model"]
+
+
+def test_resume_adds_experiments(tmp_path):
+    run("configs/offline.yaml", only=["vector_section"], limit=6, attacks=False, out_dir=str(tmp_path))
+    run_id = (tmp_path / "LATEST").read_text().strip()
+    before = (tmp_path / run_id / "vector_section.jsonl").read_text()
+    run("configs/offline.yaml", only=["hybrid"], resume=run_id, out_dir=str(tmp_path))
+    run_dir = tmp_path / run_id
+    assert (run_dir / "vector_section.jsonl").read_text() == before  # finished work untouched
+    assert len((run_dir / "hybrid.jsonl").read_text().splitlines()) == 6  # same 6-question limit
+    assert json.loads((run_dir / "run.json").read_text())["only"] == ["vector_section", "hybrid"]
+    summary = json.loads((run_dir / "summary.json").read_text())
+    assert [s["experiment"] for s in summary] == ["vector_section", "hybrid"]

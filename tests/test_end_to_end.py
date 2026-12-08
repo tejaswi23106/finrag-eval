@@ -25,9 +25,12 @@ def test_full_offline_run(tmp_path):
 
     labels = export_for_labeling(run_dir, tmp_path / "labels.csv", n=10)
     rows = list(csv.DictReader(open(labels, encoding="utf-8")))
+    assert not any(c.startswith("judge_") for c in rows[0])  # blind: no judge scores in the labelling file
+    assert (tmp_path / "labels_to_read.md").read_text(encoding="utf-8").count("**Model answer:**") == 10
+    key = {(k["experiment"], k["id"]): k for k in csv.DictReader(open(tmp_path / "labels_judge_key.csv", encoding="utf-8"))}
     for r in rows:  # pretend a human agreed with the judge exactly
         for m in ("faithfulness", "relevance", "completeness"):
-            r[f"human_{m}"] = r[f"judge_{m}"]
+            r[f"human_{m}"] = key[(r["experiment"], r["id"])][f"judge_{m}"]
     with open(labels, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=rows[0].keys())
         w.writeheader()
