@@ -5,17 +5,37 @@ from __future__ import annotations
 import math
 import re
 
+# A refusal says the SOURCES lack the answer, or declines outright. Patterns are anchored to the
+# documents/context or to the assistant itself, so a factual answer such as "maternity is not
+# covered" or "there is no exit load" is NOT a refusal. Version 1 only knew "I don't have enough
+# information" and missed most real refusals; the regression cases are in tests/test_refusals.py.
+_SOURCE = r"(context|documents?|information|documentation|faq|policy wording|sources?)"
 REFUSAL_PATTERNS = re.compile(
-    r"(don'?t|do not|doesn'?t|does not) (have|contain|include|mention)( enough)? (information|details|data)"
-    r"|not (mentioned|covered|available|specified|stated) in the (provided )?(context|documents)"
-    r"|(cannot|can'?t|unable to) (answer|find|determine)",
+    "|".join([
+        # "there is no information regarding ...", "there is no mention of ..."
+        r"\bthere (is|are) no (information|mention|details?|data|record)\b",
+        # "the provided context does not specify / contain / mention ..."
+        rf"\b{_SOURCE}( provided)? (does|do) not (specify|provide|state|mention|contain|include|say|cover|list)\b",
+        rf"\bprovided {_SOURCE} (does|do) not\b",
+        # "not mentioned / specified / covered in the provided documents"
+        rf"\bnot (mentioned|covered|available|specified|stated|included|provided) in the (provided )?{_SOURCE}",
+        # "no free look period mentioned for ..."
+        r"\bno\b[^.]{0,60}\b(mentioned|specified|stated|listed)\b",
+        # "I don't have (access to | enough | information) ..."
+        r"\bi (don'?t|do not) have (access|enough|any|information|the information|details|data)\b",
+        r"\b(don'?t|do not|doesn'?t|does not) (have|contain|include|mention)( enough| any)? (information|details|data)",
+        # "I cannot provide / answer / determine ..."
+        r"\bi (cannot|can'?t|am unable to|am not able to) (provide|answer|determine|find|give|recommend|predict)",
+        r"\b(unable to|cannot|can'?t) (answer|determine|find) (this|that|the)",
+    ]),
     re.I,
 )
+_MARKDOWN = re.compile(r"[*_`#]")
 CITATION = re.compile(r"\[([a-z0-9_\-]+)\]")
 
 
 def is_refusal(answer: str) -> bool:
-    return bool(REFUSAL_PATTERNS.search(answer or ""))
+    return bool(REFUSAL_PATTERNS.search(_MARKDOWN.sub("", answer or "")))
 
 
 def retrieval_metrics(retrieved_doc_ids: list[str], gold_doc_ids: list[str]) -> dict:

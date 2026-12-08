@@ -281,3 +281,43 @@ def run(config_path: str, only: list[str] | None = None, limit: int | None = Non
         raise RunStopped(stopped_by)
     _log(f"done in {time.time() - started:.0f}s -> {run_dir / 'report.md'}")
     return run_dir
+
+
+def rescore(run: str = "latest", out_dir: str = "outputs/runs") -> dict:
+    """Recompute the deterministic metrics (refusals, citations) and the summary/report from the
+    answers already saved in a run. No model or judge calls: use it after improving a metric."""
+    out = Path(out_dir)
+    run_id = (out / "LATEST").read_text().strip() if run == "latest" else run
+    run_dir = out / run_id
+    saved = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    settings_path = run_dir / "settings.json"
+    experiments = (json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists()
+                   else resolve_experiments(load_config(saved["config"]), saved["only"]))
+    defaults = load_config(saved["config"])["defaults"]
+    questions = read_jsonl(defaults["questions"])
+    if saved.get("limit"):
+        questions = questions[:saved["limit"]]
+    attack_set = read_jsonl(defaults["attacks"]) if saved.get("attacks") and defaults.get("attacks") else []
+
+    changes = {}
+    for settings in experiments:
+        path = run_dir / f"{settings['name']}.jsonl"
+        if not path.exists():
+            continue
+        rows = read_jsonl(path)
+        before = sum(r["refused"] for r in rows)
+        for r in rows:
+            r["refused"] = is_refusal(r["answer"])
+            r["citation_validity"] = citation_validity(r["answer"], [x["doc_id"] for x in r["retrieved"]])
+        write_jsonl(path, rows)
+        changes[settings["name"]] = (before, sum(r["refused"] for r in rows))
+
+    meta = {"run_id": run_id, "config": saved["config"], "n_questions": len(questions),
+            "n_attacks": len(attack_set), "offline": defaults["llm"].get("provider") == "mock",
+            "judge": (defaults["judge"].get("model") or defaults["judge"].get("provider"))
+            if saved.get("judge_enabled", True) else "off"}
+    _write_outputs(run_dir, meta, experiments, questions, attack_set)
+    for name, (before, after) in changes.items():
+        _log(f"{name}: answers detected as refusals {before} -> {after}")
+    _log(f"rescored {run_dir / 'report.md'}")
+    return changes

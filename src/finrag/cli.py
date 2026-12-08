@@ -1,4 +1,4 @@
-"""Command line: finrag run | ask | list-models | label-export | agreement"""
+"""Command line: finrag run | rescore | ask | list-models | label-export | agreement"""
 
 from __future__ import annotations
 
@@ -18,6 +18,12 @@ def cmd_run(args):
     except RunStopped:
         return 3
     return 0
+
+
+def cmd_rescore(args):
+    from .runner import rescore
+
+    rescore(args.run, out_dir=args.out)
 
 
 def cmd_ask(args):
@@ -81,6 +87,11 @@ def main(argv=None):
     r.add_argument("--resume", metavar="RUN_ID",
                    help="continue a stopped run: a run id or 'latest' (other options are taken from that run)")
     r.set_defaults(func=cmd_run)
+
+    rs = sub.add_parser("rescore", help="recompute refusal/citation metrics and the report from saved answers (no API calls)")
+    rs.add_argument("run", nargs="?", default="latest", help="run id, or 'latest'")
+    rs.add_argument("--out", default="outputs/runs")
+    rs.set_defaults(func=cmd_rescore)
 
     a = sub.add_parser("ask", help="ask one question with one experiment's settings")
     a.add_argument("question")
