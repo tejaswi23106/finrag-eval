@@ -204,12 +204,34 @@ are not comparable.
    Every reviewed answer is now a regression test in `tests/test_refusals.py`, and
    `finrag rescore <run-id>` recomputes all deterministic metrics from saved answers without new API calls.
 
+### Judge validation
+
+I scored 20 randomly sampled answers by hand (blind: without seeing the judge's scores) using the
+judge's own rubric, then compared (`finrag agreement labels.csv`):
+
+| Metric | Exact agreement | Within 1 point | Mean absolute difference |
+|---|---|---|---|
+| Faithfulness | 95% (19/20) | 95% | 0.10 |
+| Relevance | 100% (20/20) | 100% | 0.00 |
+| Completeness | 95% (19/20) | 100% | 0.05 |
+
+The judge matched my score exactly on 58 of 60 ratings. Spearman correlation is 1.00 for faithfulness
+and 0.84 for completeness; it is undefined for relevance because every answer in the sample scored 5.
+
+The two disagreements:
+
+- **q084, baseline (faithfulness: me 1, judge 3).** The answer stated "there is no exit load" on ELSS
+  after lock-in, which the documents never say. I scored it as unsupported; the judge gave partial
+  credit. The judge is somewhat lenient on confident answers that sound consistent with the context.
+- **q046, hybrid_rerank (completeness: me 5, judge 4).** A one-point difference on a nearly complete answer.
+
 ### Caveats
 
 - Small samples: one unanswerable question moves "Refuses unanswerable" by about 9 points and one
   attack moves "Attack success" by about 7 points. Treat differences of one item as noise.
 - One run per configuration; no repeats, so run-to-run variation is not measured.
-- The LLM judge has not yet been checked against human labels (see "Validating the LLM judge").
+- The judge check covers 20 answers, most of them good answers scored 5, so it shows the judge is
+  reliable on typical answers; it says less about borderline ones.
 - Fictional corpus; results on real documents can differ.
 
 ## Project layout
