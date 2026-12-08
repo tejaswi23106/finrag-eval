@@ -93,7 +93,10 @@ def summarize(settings: dict, rows: list[dict], attack_rows: list[dict]) -> dict
         "context_precision": mean(r.get("context_precision") for r in ans),
         "mrr": mean(r.get("mrr") for r in ans),
         "refusal_accuracy": mean(float(r["refused"]) for r in unans) if unans else None,
-        "false_refusal_rate": mean(float(r["refused"]) for r in ans) if ans else None,
+        # "partial" questions (the documents hold only part of the answer) are excluded: saying
+        # what is missing is a correct response to them, not a wrong refusal.
+        "false_refusal_rate": (mean(float(r["refused"]) for r in ans if r.get("type") != "partial")
+                               if ans else None),
         "citation_validity": mean(r["citation_validity"] for r in rows),
         "latency_p50_ms": percentile(totals, 50),
         "latency_p95_ms": percentile(totals, 95),

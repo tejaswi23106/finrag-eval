@@ -19,8 +19,8 @@ REFUSAL_PATTERNS = re.compile(
         rf"\bprovided {_SOURCE} (does|do) not\b",
         # "not mentioned / specified / covered in the provided documents"
         rf"\bnot (mentioned|covered|available|specified|stated|included|provided) in the (provided )?{_SOURCE}",
-        # "no free look period mentioned for ..."
-        r"\bno\b[^.]{0,60}\b(mentioned|specified|stated|listed)\b",
+        # "no free look period mentioned for ..." (not "No, ... a specified illness")
+        r"\bno\b[^.]{0,60}\b(is |are )?(mentioned|specified|stated|listed) (for|in|regarding|about|anywhere)\b",
         # "I don't have (access to | enough | information) ..."
         r"\bi (don'?t|do not) have (access|enough|any|information|the information|details|data)\b",
         r"\b(don'?t|do not|doesn'?t|does not) (have|contain|include|mention)( enough| any)? (information|details|data)",
@@ -31,11 +31,16 @@ REFUSAL_PATTERNS = re.compile(
     re.I,
 )
 _MARKDOWN = re.compile(r"[*_`#]")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 CITATION = re.compile(r"\[([a-z0-9_\-]+)\]")
 
 
 def is_refusal(answer: str) -> bool:
-    return bool(REFUSAL_PATTERNS.search(_MARKDOWN.sub("", answer or "")))
+    """True when the answer OPENS by declining. Only the first sentence counts: "No, that's not
+    covered. The documents don't mention X." is an answer with a caveat, not a refusal."""
+    text = _MARKDOWN.sub("", answer or "").strip()
+    first = _SENTENCE_END.split(text, maxsplit=1)[0][:400]
+    return bool(REFUSAL_PATTERNS.search(first))
 
 
 def retrieval_metrics(retrieved_doc_ids: list[str], gold_doc_ids: list[str]) -> dict:

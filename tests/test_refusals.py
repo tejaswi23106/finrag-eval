@@ -41,6 +41,27 @@ ANSWERS = [
 ]
 
 
+# From the same run: flagged by detector v2 on ANSWERABLE questions, reviewed by hand (v2.1 cases).
+REAL_REFUSALS += [
+    "Based on the provided **[Kosh Finance Home Loan Policy]**, there is **no mention** of Kosh funding the "
+    "stamp duty on a home purchase.",
+    "The provided documents do not list a specific customer care phone number, only mentioning a support line "
+    "for hours of 9 AM to 9 PM [grievance_redressal].",
+]
+ANSWERS += [
+    "No, the surgery is not covered because hernia is a specified illness that requires continuous coverage "
+    "for 24 months [health_insurance_policy].",
+    "No, Kosh Finance personal loans are only available to Indian residents aged 21 to 60 years at the time of "
+    "application [personal_loan_policy]. The provided documents do not mention guarantors.",
+    "There is no prepayment or foreclosure charge on floating-rate home loans [home_loan_policy]. The provided "
+    "documents do not specify prepayment or foreclosure charges for personal loans.",
+    "Based on the provided policies, it is **cheaper to close a floating-rate home loan early**.  Here is the "
+    "breakdown:  *   **Floating-Rate Home Loan:** no charge.",
+    "Based on the Kosh Finance Personal Loan Policy, here is the breakdown of the charges for your prepayment:  "
+    "1.  **Eligibility**: Prepayment is allowed after 6 EMIs.",
+]
+
+
 @pytest.mark.parametrize("text", REAL_REFUSALS)
 def test_real_refusals_are_detected(text):
     assert is_refusal(text)
