@@ -1,0 +1,64 @@
+# Free-tier config using Groq (console.groq.com, no card needed). Needs GROQ_API_KEY in .env.
+#
+# Limits are per model per day, so the answering model and the judge use DIFFERENT models:
+# each gets its own daily allowance, and a judge from another model family avoids a model
+# grading its own answers. Check the exact model ids your key can use with:
+#     finrag list-models --role llm
+# and your limits on the console's Limits page.
+#
+# A full run will hit the daily token limit; that is expected. It stops cleanly and you continue
+# the next day with:   finrag run --config configs/groq.yaml --resume latest
+
+defaults:
+  corpus_dir: data/corpus
+  questions: data/eval/questions.jsonl
+  attacks: data/eval/attacks.jsonl
+
+  llm:
+    provider: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: qwen/qwen3.8-27b          # CHECK: replace with an id from `finrag list-models`
+    max_output_tokens: 1024
+    requests_per_minute: 10
+
+  judge:
+    provider: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    model: openai/gpt-oss-120b       # CHECK: a different model from the one above
+    reasoning_effort: low            # fewer hidden reasoning tokens = more calls per day
+    max_output_tokens: 1024
+    requests_per_minute: 6           # stays under ~8,000 tokens per minute
+
+  embedding:
+    provider: fastembed
+    model: BAAI/bge-small-en-v1.5
+
+  chunking: {strategy: section, chunk_size: 800, overlap: 100}
+  retrieval: {mode: vector, top_k: 4, candidate_k: 12, rrf_k: 60}
+  rerank: {enabled: false, provider: cross_encoder, model: Xenova/ms-marco-MiniLM-L-6-v2}
+  prompt: grounded
+
+  # Free tier: no cost. Fill in a provider's paid prices here to estimate cost per 1k queries.
+  pricing_per_million_tokens: {input: 0, output: 0}
+
+experiments:
+  - name: baseline_prompt
+    prompt: baseline
+  - name: grounded_prompt            # vs baseline_prompt: grounding rules
+  - name: fixed_chunks               # vs grounded_prompt: chunking
+    chunking: {strategy: fixed}
+  - name: hybrid_search              # vs grounded_prompt: BM25 + vectors (RRF)
+    retrieval: {mode: hybrid}
+  - name: hybrid_rerank              # vs hybrid_search: cross-encoder reranker
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+  - name: delimited                  # vs hybrid_rerank: untrusted-data tags
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+    prompt: delimited
+  - name: delimited_sanitized        # vs delimited: plus sanitizer
+    retrieval: {mode: hybrid}
+    rerank: {enabled: true}
+    prompt: delimited_sanitized

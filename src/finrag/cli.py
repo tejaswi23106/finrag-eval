@@ -1,4 +1,4 @@
-"""Command line: finrag run | ask | label-export | agreement"""
+"""Command line: finrag run | ask | list-models | label-export | agreement"""
 
 from __future__ import annotations
 
@@ -10,10 +10,14 @@ from .config import load_config, resolve_experiments
 
 
 def cmd_run(args):
-    from .runner import run
+    from .runner import RunStopped, run
 
-    run(args.config, only=args.experiments, limit=args.limit, attacks=not args.no_attacks,
-        judge_enabled=not args.no_judge, out_dir=args.out)
+    try:
+        run(args.config, only=args.experiments, limit=args.limit, attacks=not args.no_attacks,
+            judge_enabled=not args.no_judge, out_dir=args.out, resume=args.resume)
+    except RunStopped:
+        return 3
+    return 0
 
 
 def cmd_ask(args):
@@ -31,6 +35,18 @@ def cmd_ask(args):
     print("timings:", json.dumps(out["timings"]))
 
 
+def cmd_list_models(args):
+    from .llm import list_models
+
+    cfg = load_config(args.config)["defaults"][args.role]
+    if cfg.get("provider") != "openai_compat":
+        print(f"'{args.role}' uses provider '{cfg.get('provider')}'; list-models works for openai_compat only")
+        return 1
+    for model_id in list_models(cfg):
+        print(model_id)
+    return 0
+
+
 def cmd_label_export(args):
     from .labeling import export_for_labeling
 
@@ -45,20 +61,25 @@ def cmd_agreement(args):
 
 
 def main(argv=None):
-    from dotenv import load_dotenv
+    try:
+        from dotenv import load_dotenv
 
-    load_dotenv()  # reads GEMINI_API_KEY from .env in the current folder
+        load_dotenv()  # API keys from .env in the current folder
+    except ImportError:
+        pass
 
     p = argparse.ArgumentParser(prog="finrag", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    r = sub.add_parser("run", help="run the experiment grid")
+    r = sub.add_parser("run", help="run (or resume) the experiment grid")
     r.add_argument("--config", default="configs/experiments.yaml")
     r.add_argument("--experiments", nargs="*", help="only these experiment names")
     r.add_argument("--limit", type=int, help="only the first N questions (quick checks)")
     r.add_argument("--no-attacks", action="store_true")
     r.add_argument("--no-judge", action="store_true")
     r.add_argument("--out", default="outputs/runs")
+    r.add_argument("--resume", metavar="RUN_ID",
+                   help="continue a stopped run: a run id or 'latest' (other options are taken from that run)")
     r.set_defaults(func=cmd_run)
 
     a = sub.add_parser("ask", help="ask one question with one experiment's settings")
@@ -66,6 +87,11 @@ def main(argv=None):
     a.add_argument("--config", default="configs/experiments.yaml")
     a.add_argument("--experiment")
     a.set_defaults(func=cmd_ask)
+
+    lm = sub.add_parser("list-models", help="list model ids your API key can use")
+    lm.add_argument("--config", default="configs/groq.yaml")
+    lm.add_argument("--role", choices=["llm", "judge"], default="llm")
+    lm.set_defaults(func=cmd_list_models)
 
     le = sub.add_parser("label-export", help="sample judged answers into a CSV for human labelling")
     le.add_argument("run", help="run directory, e.g. outputs/runs/20261210-101500")
@@ -78,7 +104,7 @@ def main(argv=None):
     ag.set_defaults(func=cmd_agreement)
 
     args = p.parse_args(argv)
-    args.func(args)
+    return args.func(args) or 0
 
 
 if __name__ == "__main__":

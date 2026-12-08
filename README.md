@@ -39,8 +39,7 @@ pytest -q
 finrag run --config configs/offline.yaml
 
 # 2. Real run with Gemini (free API key from Google AI Studio)
-cp .env.example .env            # put your key in .env, then:
-export $(cat .env | xargs)
+cp .env.example .env            # put your key in .env (loaded automatically)
 finrag run --limit 10 --experiments grounded_prompt   # quick check first
 finrag run                                            # full grid
 
@@ -55,6 +54,27 @@ Docker: `docker compose up api dashboard`, and `docker compose run --rm eval fin
 The full grid is about 9 experiments × (57 questions × 2 LLM calls + 8 attacks), roughly 1,100 calls.
 At the default 10 requests per minute that takes about 2 hours, so run a few experiments with
 `--experiments` first, or raise `requests_per_minute` if your API tier allows it.
+
+## Running on free tiers (Groq)
+
+`configs/groq.yaml` runs the grid on Groq's free tier (no card needed). The answering model and the
+judge are **different models**, so each has its own daily limit and no model grades its own answers.
+
+```bash
+# put GROQ_API_KEY=... in .env (key from console.groq.com)
+finrag list-models                       # check the model ids in configs/groq.yaml exist
+finrag run --config configs/groq.yaml --limit 5 --experiments grounded_prompt   # quick check
+finrag run --config configs/groq.yaml    # full grid
+```
+
+Every answer is saved the moment it is produced. When a **daily** limit is reached the run stops
+cleanly, writes a partial report and prints the command to continue:
+
+```bash
+finrag run --resume latest               # next day: continues exactly where it stopped
+```
+
+Per-minute limits are handled automatically by waiting and retrying.
 
 ## Metrics
 
