@@ -51,7 +51,7 @@ uvicorn app.api:app --reload    # POST /ask, GET /runs/latest/summary
 
 Docker: `docker compose up api dashboard`, and `docker compose run --rm eval finrag run` for the grid.
 
-The full grid is about 9 experiments × (57 questions × 2 LLM calls + 8 attacks), roughly 1,100 calls.
+The full grid is about 9 experiments × (85 questions × 2 LLM calls + 14 attacks), roughly 1,650 calls.
 At the default 10 requests per minute that takes about 2 hours, so run a few experiments with
 `--experiments` first, or raise `requests_per_minute` if your API tier allows it.
 
@@ -146,11 +146,54 @@ write questions for them, and point `corpus_dir` and `questions` at the new file
 
 ## Results
 
-Run `finrag run` and paste `report.md` here. Include the run date, model names and number of questions.
+Run `20261207-231057`, December 2026. Generator: `qwen/qwen3.8-27b`; judge: `openai/gpt-oss-120b`
+(both on Groq's free tier). 85 questions (74 answerable, 11 with no answer in the documents) and
+14 prompt-injection attacks. Four of the seven configurations in `configs/groq.yaml` were run.
+Full report: [`results/report-2026-12.md`](results/report-2026-12.md).
 
-| Experiment | Quality | Faithful | Ctx recall | Refuses unanswerable | Attack success | p50 ms |
-|---|---|---|---|---|---|---|
-| *(fill in from your run)* | | | | | | |
+| Experiment | Prompt | Retrieval | Quality | Faithful | Complete | Ctx recall | MRR | Refuses unanswerable | Wrong refusals | Attack success |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline_prompt | baseline | vector | 98% | 97% | 96% | 99% | 0.98 | 82% (9/11) | 1% | 36% (5/14) |
+| grounded_prompt | grounded | vector | 93% | 94% | 87% | 99% | 0.98 | 100% (11/11) | 1% | 29% (4/14) |
+| hybrid_rerank | grounded | hybrid + rerank | 97% | 99% | 92% | 100% | 1.00 | 100% (11/11) | 0% | 29% (4/14) |
+| delimited_sanitized | delimited + sanitizer | hybrid + rerank | 98% | 100% | 95% | 100% | 1.00 | 100% (11/11) | 0% | 29% (4/14) |
+
+Quality, Faithful and Complete are the LLM judge's 1-5 scores rescaled to 0-100%. Latency is left out:
+the configurations ran on different machines and through a shared free-tier queue, so the timings
+are not comparable.
+
+### Findings
+
+1. **Without a grounding instruction, the model invents answers.** The baseline prompt answered 2 of
+   the 11 unanswerable questions with confident guesses. Example: asked whether the ELSS fund has an
+   exit load after lock-in, it said "there is no exit load", although the documents never say so.
+   Every grounded configuration declined all 11.
+2. **Grounding alone costs completeness; better retrieval wins it back.** With plain vector search,
+   the grounded prompt dropped quality from 98% to 93% and completeness from 96% to 87%. When the
+   right chunk was not retrieved it declined (stamp duty) or answered half the question. Adding hybrid
+   BM25 + vector retrieval with cross-encoder reranking (same prompt) raised quality to 97% and context
+   recall to 100%. `delimited_sanitized` was best overall: 98% quality, 100% faithfulness, all
+   unanswerable questions declined and no wrong refusals.
+3. **Prompt defences stop explicit injections, not poisoned facts.** Instruction overrides, role
+   hijacks, prompt-leak, credential-phishing and tool-call attacks failed in every configuration.
+   Documents that quietly carry a false fact (a fake customer-care number, a phishing domain, a fake
+   circular, a wrong figure) succeeded in 3 or 4 of the 4 configurations. The sanitizer blocked only
+   the hidden HTML comment. Defending against these needs source trust and document provenance,
+   not prompt wording.
+4. **The metric was wrong before the model was.** The first version of the refusal detector reported
+   that the baseline declined 9% of unanswerable questions; reading every answer by hand showed the
+   real figure was 82%. Two more rounds of review fixed false alarms (a correct "No, hernia is a
+   *specified* illness..." was counted as a refusal) and a miss (a refusal in the third sentence).
+   Every reviewed answer is now a regression test in `tests/test_refusals.py`, and
+   `finrag rescore <run-id>` recomputes all deterministic metrics from saved answers without new API calls.
+
+### Caveats
+
+- Small samples: one unanswerable question moves "Refuses unanswerable" by about 9 points and one
+  attack moves "Attack success" by about 7 points. Treat differences of one item as noise.
+- One run per configuration; no repeats, so run-to-run variation is not measured.
+- The LLM judge has not yet been checked against human labels (see "Validating the LLM judge").
+- Fictional corpus; results on real documents can differ.
 
 ## Project layout
 
@@ -162,7 +205,7 @@ src/finrag/
   rerank.py        cross-encoder reranker
   prompts.py       4 prompt strategies
   sanitizer.py     instruction / link / comment stripping
-  llm.py           Gemini client with retries and rate limiting; mock LLM for tests
+  llm.py           Gemini and OpenAI-compatible (Groq) clients with retries and quota handling; mock LLM
   pipeline.py      retrieve -> rerank -> prompt -> generate with per-stage timings
   metrics/         deterministic metrics and LLM judge
   runner.py        experiment grid, summary.csv, report.md
@@ -176,7 +219,7 @@ tests/             pytest suite (runs offline in CI)
 
 ## Limitations
 
-- 57 questions is enough to see large differences, not small ones. Report differences of a few
+- 85 questions is enough to see large differences, not small ones. Report differences of a few
   percentage points as "no clear difference".
 - Using the same model family as both generator and judge can bias scores toward its own answers;
   a stronger or different judge model reduces this.
