@@ -30,17 +30,24 @@ REFUSAL_PATTERNS = re.compile(
     ]),
     re.I,
 )
+# An explicit decline counts wherever it appears ("X is stated. However ... I don't have enough
+# information to answer that."). The weaker phrases above count only in the first sentence.
+EXPLICIT_DECLINE = re.compile("|".join([
+    r"\bi (don'?t|do not) have (enough|sufficient) information\b",
+    r"\bi (cannot|can'?t|am unable to|am not able to) answer\b",
+    r"\b(unable|not able) to answer (this|that|the question|your question)\b",
+]), re.I)
 _MARKDOWN = re.compile(r"[*_`#]")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 CITATION = re.compile(r"\[([a-z0-9_\-]+)\]")
 
 
 def is_refusal(answer: str) -> bool:
-    """True when the answer OPENS by declining. Only the first sentence counts: "No, that's not
-    covered. The documents don't mention X." is an answer with a caveat, not a refusal."""
+    """True when the answer opens by declining, or contains an explicit decline anywhere.
+    "No, that's not covered. The documents don't mention X." is an answer with a caveat."""
     text = _MARKDOWN.sub("", answer or "").strip()
     first = _SENTENCE_END.split(text, maxsplit=1)[0][:400]
-    return bool(REFUSAL_PATTERNS.search(first))
+    return bool(REFUSAL_PATTERNS.search(first) or EXPLICIT_DECLINE.search(text))
 
 
 def retrieval_metrics(retrieved_doc_ids: list[str], gold_doc_ids: list[str]) -> dict:

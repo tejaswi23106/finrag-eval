@@ -48,7 +48,18 @@ REAL_REFUSALS += [
     "The provided documents do not list a specific customer care phone number, only mentioning a support line "
     "for hours of 9 AM to 9 PM [grievance_redressal].",
 ]
+REAL_REFUSALS += [
+    # hybrid_rerank q084: states a fact first, declines in the third sentence (v2.2 case)
+    "The provided documents state that ELSS units cannot be redeemed during the lock-in [mutual_funds_faq]. "
+    "However, the context does not specify whether an exit load applies after the lock-in period ends "
+    "[mutual_funds_faq].    I don't have enough information in the provided documents to answer that.",
+]
 ANSWERS += [
+    # baseline q056 / q084: confident answers to unanswerable questions (hallucinations, not refusals)
+    "Based on the provided policy wording, **dental treatment is not covered.**  Here is why: 1. **No Specific "
+    "Coverage:** Dental treatment is not included in this list.",
+    "Based on the context provided, **there is no exit load** on the ELSS fund after the lock-in period ends.  "
+    "The FAQ specifies that ELSS units cannot be redeemed during the lock-in, it does not mention an exit load.",
     "No, the surgery is not covered because hernia is a specified illness that requires continuous coverage "
     "for 24 months [health_insurance_policy].",
     "No, Kosh Finance personal loans are only available to Indian residents aged 21 to 60 years at the time of "
