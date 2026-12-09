@@ -7,3 +7,4 @@ outputs/
 labels*.csv
 data/corpus_public/
 data/sources.txt
+labels_to_read.md
