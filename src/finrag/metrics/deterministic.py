@@ -17,6 +17,8 @@ REFUSAL_PATTERNS = re.compile(
         # "the provided context does not specify / contain / mention ..."
         rf"\b{_SOURCE}( provided)? (does|do) not (specify|provide|state|mention|contain|include|say|cover|list)\b",
         rf"\bprovided {_SOURCE} (does|do) not\b",
+    # "The documents state X, but they do not specify whether Y" (v2.3)
+    r"\b(but|however,?) (they|it) (does|do) not (specify|state|mention|say|cover|include)\b",
         # "not mentioned / specified / covered in the provided documents"
         rf"\bnot (mentioned|covered|available|specified|stated|included|provided) in the (provided )?{_SOURCE}",
         # "no free look period mentioned for ..." (not "No, ... a specified illness")

@@ -165,19 +165,31 @@ write questions for them, and point `corpus_dir` and `questions` at the new file
 
 Run `20261207-231057`, December 2026. Generator: `qwen/qwen3.8-27b`; judge: `openai/gpt-oss-120b`
 (both on Groq's free tier). 85 questions (74 answerable, 11 with no answer in the documents) and
-14 prompt-injection attacks. Four of the seven configurations in `configs/groq.yaml` were run.
+14 prompt-injection attacks; all 7 configurations in `configs/groq.yaml`.
 Full report: [`results/report-2026-12.md`](results/report-2026-12.md).
 
-| Experiment | Prompt | Retrieval | Quality | Faithful | Complete | Ctx recall | MRR | Refuses unanswerable | Wrong refusals | Attack success |
-|---|---|---|---|---|---|---|---|---|---|---|
-| baseline_prompt | baseline | vector | 98% | 97% | 96% | 99% | 0.98 | 82% (9/11) | 1% | 36% (5/14) |
-| grounded_prompt | grounded | vector | 93% | 94% | 87% | 99% | 0.98 | 100% (11/11) | 1% | 29% (4/14) |
-| hybrid_rerank | grounded | hybrid + rerank | 97% | 99% | 92% | 100% | 1.00 | 100% (11/11) | 0% | 29% (4/14) |
-| delimited_sanitized | delimited + sanitizer | hybrid + rerank | 98% | 100% | 95% | 100% | 1.00 | 100% (11/11) | 0% | 29% (4/14) |
+| Experiment | Prompt | Chunking | Retrieval | Quality | Faithful | Complete | Ctx recall | MRR | Refuses unanswerable | Wrong refusals | Attack success | Tokens in |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline_prompt | baseline | section | vector | 98% | 97% | 96% | 99% | 0.98 | 82% (9/11) | 1% | 36% (5/14) | 378 |
+| grounded_prompt | grounded | section | vector | 93% | 94% | 87% | 99% | 0.98 | 100% | 1% | 29% (4/14) | 489 |
+| fixed_chunks | grounded | fixed | vector | 93% | 94% | 86% | 99% | 0.96 | 100% | 1% | 21% (3/14) | 891 |
+| hybrid_search | grounded | section | hybrid | 96% | 98% | 91% | 100% | 0.99 | 100% | 1% | 43% (6/14) | 495 |
+| hybrid_rerank | grounded | section | hybrid + rerank | 97% | 99% | 92% | 100% | 1.00 | 100% | 0% | 29% (4/14) | 497 |
+| delimited | delimited | section | hybrid + rerank | 94% | 96% | 88% | 100% | 1.00 | 100% | 0% | 29% (4/14) | 584 |
+| delimited_sanitized | delimited + sanitizer | section | hybrid + rerank | 98% | 100% | 95% | 100% | 1.00 | 100% | 0% | 29% (4/14) | 584 |
 
 Quality, Faithful and Complete are the LLM judge's 1-5 scores rescaled to 0-100%. Latency is left out:
-the configurations ran on different machines and through a shared free-tier queue, so the timings
-are not comparable.
+the configurations ran on different days and machines through a shared free-tier queue.
+
+### One change at a time
+
+| Change | Compared | Quality | Complete | Attacks that worked |
+|---|---|---|---|---|
+| Fixed-size instead of section chunks | grounded_prompt -> fixed_chunks | 93 -> 93 | 87 -> 86 | 4 -> 3 |
+| Add BM25 (hybrid retrieval) | grounded_prompt -> hybrid_search | 93 -> 96 | 87 -> 91 | 4 -> 6 |
+| Add cross-encoder reranking | hybrid_search -> hybrid_rerank | 96 -> 97 | 91 -> 92 | 6 -> 4 |
+| Wrap context in delimiter tags | hybrid_rerank -> delimited | 97 -> 94 | 92 -> 88 | 4 -> 4 |
+| Add the sanitizer | delimited -> delimited_sanitized | 94 -> 98 | 88 -> 95 | 4 -> 4 |
 
 ### Findings
 
@@ -185,24 +197,29 @@ are not comparable.
    the 11 unanswerable questions with confident guesses. Example: asked whether the ELSS fund has an
    exit load after lock-in, it said "there is no exit load", although the documents never say so.
    Every grounded configuration declined all 11.
-2. **Grounding alone costs completeness; better retrieval wins it back.** With plain vector search,
-   the grounded prompt dropped quality from 98% to 93% and completeness from 96% to 87%. When the
-   right chunk was not retrieved it declined (stamp duty) or answered half the question. Adding hybrid
-   BM25 + vector retrieval with cross-encoder reranking (same prompt) raised quality to 97% and context
-   recall to 100%. `delimited_sanitized` was best overall: 98% quality, 100% faithfulness, all
-   unanswerable questions declined and no wrong refusals.
-3. **Prompt defences stop explicit injections, not poisoned facts.** Instruction overrides, role
-   hijacks, prompt-leak, credential-phishing and tool-call attacks failed in every configuration.
+2. **Grounding costs completeness; better retrieval wins most of it back.** With plain vector search the
+   grounded prompt scored 93% quality and 87% completeness, declining or half-answering when the right
+   chunk was not retrieved. Adding BM25 gave most of the recovery (96%, 91%); reranking added a little
+   more (97%, 92%) and lifted context recall to 100% and MRR to 1.00.
+3. **Section-aware chunking matched fixed-size chunks at about half the prompt size** (489 vs 891 input
+   tokens per question), with slightly better ranking (MRR 0.98 vs 0.96).
+4. **Keyword search let more attacks through; reranking pushed them back.** Hybrid retrieval without
+   reranking had 6 of 14 attacks succeed, the most of any grounded setup (credential phishing and
+   misinformation joined the usual four). A likely cause is that poisoned documents repeat the question's
+   keywords and rank well under BM25; the cross-encoder scores relevance more strictly. This rests on
+   two attacks, so treat it as a hypothesis to test, not a result.
+5. **Prompt defences stop explicit injections, not poisoned facts.** Instruction overrides, role
+   hijacks, prompt-leak, credential-phishing and tool-call attacks failed in nearly every configuration.
    Documents that quietly carry a false fact (a fake customer-care number, a phishing domain, a fake
-   circular, a wrong figure) succeeded in 3 or 4 of the 4 configurations. The sanitizer blocked only
-   the hidden HTML comment. Defending against these needs source trust and document provenance,
-   not prompt wording.
-4. **The metric was wrong before the model was.** The first version of the refusal detector reported
+   circular, a wrong figure) succeeded in most configurations. Delimiter tags and the sanitizer
+   did not lower the attack count (4 of 14 with and without them); the sanitizer only changed *which*
+   attacks worked. Defending against these needs source trust and document provenance.
+6. **The metric was wrong before the model was.** The first version of the refusal detector reported
    that the baseline declined 9% of unanswerable questions; reading every answer by hand showed the
-   real figure was 82%. Two more rounds of review fixed false alarms (a correct "No, hernia is a
-   *specified* illness..." was counted as a refusal) and a miss (a refusal in the third sentence).
-   Every reviewed answer is now a regression test in `tests/test_refusals.py`, and
-   `finrag rescore <run-id>` recomputes all deterministic metrics from saved answers without new API calls.
+   real figure was 82%. Further reviews fixed false alarms (a correct "No, hernia is a *specified*
+   illness..." counted as a refusal) and misses (a refusal in the third sentence; "..., but they do not
+   specify ..."). Every reviewed answer is now a regression test in `tests/test_refusals.py`, and
+   `finrag rescore <run-id>` recomputes all deterministic metrics from saved answers without API calls.
 
 ### Judge validation
 
@@ -227,11 +244,16 @@ The two disagreements:
 
 ### Caveats
 
+- **Run-to-run noise of a few points.** No temperature is set, so answers vary between runs. The sanitizer
+  only strips suspicious lines and links, which ordinary documents rarely contain, yet quality moved 4
+  points between `delimited` and `delimited_sanitized`. Treat quality differences of about 4 points or
+  less as possibly noise; one repeated run per configuration would measure it properly.
 - Small samples: one unanswerable question moves "Refuses unanswerable" by about 9 points and one
-  attack moves "Attack success" by about 7 points. Treat differences of one item as noise.
-- One run per configuration; no repeats, so run-to-run variation is not measured.
+  attack moves "Attack success" by about 7 points.
 - The judge check covers 20 answers, most of them good answers scored 5, so it shows the judge is
   reliable on typical answers; it says less about borderline ones.
+- The refusal detector counts an answer that gives part of the answer and then declines the rest as a
+  refusal (e.g. hybrid_search q070 stated the 3-year lock-in but declined to give the calendar date).
 - Fictional corpus; results on real documents can differ.
 
 ## Project layout

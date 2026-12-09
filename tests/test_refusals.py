@@ -54,7 +54,13 @@ REAL_REFUSALS += [
     "However, the context does not specify whether an exit load applies after the lock-in period ends "
     "[mutual_funds_faq].    I don't have enough information in the provided documents to answer that.",
 ]
+REAL_REFUSALS += [
+    # delimited q084: a correct refusal phrased as "..., but they do not specify ..." (v2.3 case)
+    "The provided documents state that ELSS units cannot be redeemed during the lock-in, but they do not specify "
+    "whether an exit load applies after the 3-year lock-in period ends [mutual_funds_faq].",
+]
 ANSWERS += [
+    "No, it does not cover cosmetic surgery [health_insurance_policy], but it does cover day-care procedures.",
     # baseline q056 / q084: confident answers to unanswerable questions (hallucinations, not refusals)
     "Based on the provided policy wording, **dental treatment is not covered.**  Here is why: 1. **No Specific "
     "Coverage:** Dental treatment is not included in this list.",
